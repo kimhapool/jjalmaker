@@ -12,32 +12,37 @@
   </head>
   <body>
     <header class="titlebar">
-      <div class="brand"><img src="./assets/icon.png" alt="" />짤메이커</div>
-      <span class="version">v1.0</span>
+      <div class="brand">
+        <img src="./assets/icon.png" alt="" /><strong>짤메이커</strong>
+      </div>
+      <div class="exports">
+        <button id="copy" title="편집한 현재 컷 복사">
+          <i data-icon="copy"></i>이미지 복사</button
+        ><button id="export" class="primary">
+          <i data-icon="download"></i>내보내기
+        </button>
+      </div>
     </header>
     <div class="workspace">
       <aside class="library">
         <div class="sectiontitle">
-          <h2>템플릿</h2>
+          <h2>템플릿 보관함</h2>
           <span id="count" class="counter"></span>
         </div>
         <label class="search"
           ><i data-icon="search"></i
           ><input
-            type="search"
             id="search"
-            placeholder="템플릿 검색"
+            type="search"
+            placeholder="이름·원문 검색"
             aria-label="템플릿 검색"
         /></label>
         <div id="gallery" aria-label="템플릿 목록"></div>
-        <div class="credit">Powered By Kixha</div>
+        <footer class="credit">Powered By Kixha</footer>
       </aside>
       <main>
-        <div class="projectbar">
-          <div class="titleblock">
-            <div class="overline"><span class="live-dot"></span>편집 중</div>
-            <h1 id="projectTitle">짤메이커</h1>
-          </div>
+        <header class="projectbar">
+          <h1 id="projectTitle">짤메이커</h1>
           <div class="actions">
             <button
               id="undo"
@@ -55,7 +60,7 @@
               <i data-icon="redo"></i>
             </button>
           </div>
-        </div>
+        </header>
         <section class="stage" aria-label="짤 미리보기">
           <div id="sheet">
             <canvas
@@ -65,31 +70,40 @@
             ></canvas>
             <div id="guide" hidden></div>
           </div>
-          <div class="stagefoot">
-            <span id="dimensions"></span
-            ><button
-              id="guideBtn"
-              title="문구 영역 표시"
-              aria-label="문구 영역 표시"
-            >
-              <i data-icon="frame"></i>
-            </button>
-          </div>
         </section>
-        <div class="sequence">
-          <div class="sectiontitle">
-            <h2>컷 목록</h2>
-            <button id="play" class="utility">
-              <i data-icon="play"></i><span>미리보기</span>
-            </button>
+        <div class="canvasbar">
+          <span id="dimensions"></span>
+          <div class="compare" role="group" aria-label="캔버스 보기">
+            <button id="compareOrig" aria-pressed="false">원본</button
+            ><button id="compareEdit" aria-pressed="true">편집본</button>
           </div>
-          <div id="cuts"></div>
+          <button
+            id="guideBtn"
+            class="icon"
+            title="문구 영역 표시"
+            aria-label="문구 영역 표시"
+          >
+            <i data-icon="frame"></i>
+          </button>
         </div>
+        <section class="sequence">
+          <h2>컷</h2>
+          <div id="cuts"></div>
+          <button id="play" class="utility">
+            <i data-icon="play"></i><span>미리보기</span>
+          </button>
+        </section>
       </main>
       <aside class="inspector">
         <div class="sectiontitle">
           <h2>문구 편집</h2>
-          <button class="utility" id="original">원문 채우기</button>
+          <button
+            id="original"
+            class="utility"
+            title="이 컷을 원래 문구와 배치로 복원"
+          >
+            원문 채우기
+          </button>
         </div>
         <div class="inspectscroll">
           <div id="fields"></div>
@@ -98,12 +112,12 @@
           </button>
           <section class="format">
             <div class="sectiontitle">
-              <h2>글자 스타일</h2>
+              <h2>선택 문구 스타일</h2>
               <button
                 id="remove"
+                class="icon"
                 title="선택 문구 삭제"
                 aria-label="선택 문구 삭제"
-                class="icon"
               >
                 <i data-icon="trash"></i>
               </button>
@@ -117,35 +131,46 @@
               </select></label
             >
             <label class="line"
-              >색상<span class="colorfield"
-                ><span id="hex"></span
-                ><input id="color" type="color" aria-label="글자 색상" /></span
+              >잉크 색상<span class="colorfield"
+                ><input id="color" type="color" aria-label="글자 색상" /><span
+                  id="hex"
+                ></span></span
             ></label>
             <label class="slide"
               >크기<output id="sizeValue"></output
-              ><input id="size" type="range" min="35" max="220" step="1"
+              ><input id="size" type="range" min="35" max="220"
             /></label>
             <label class="slide"
               >회전<output id="angleValue"></output
-              ><input id="angle" type="range" min="-90" max="90" step="1"
+              ><input id="angle" type="range" min="-90" max="90"
             /></label>
             <label class="line"
               >검정 테두리<input id="outline" type="checkbox" role="switch"
             /></label>
+            <details id="spacing">
+              <summary>정렬과 간격</summary>
+              <label class="line"
+                >정렬<select id="align">
+                  <option value="left">왼쪽</option>
+                  <option value="center" selected>가운데</option>
+                  <option value="right">오른쪽</option>
+                </select></label
+              ><label class="slide"
+                >자간<output id="trackingValue"></output
+                ><input id="tracking" type="range" min="-8" max="25" /></label
+              ><label class="slide"
+                >줄 간격<output id="leadingValue"></output
+                ><input id="leading" type="range" min="80" max="170"
+              /></label>
+            </details>
           </section>
-        </div>
-        <div class="exports">
-          <button id="copy"><i data-icon="copy"></i>이미지 복사</button
-          ><button id="export" class="primary">
-            <i data-icon="download"></i>내보내기
-          </button>
         </div>
       </aside>
     </div>
-    <dialog id="exportDialog">
+    <dialog id="exportDialog" aria-labelledby="exportTitle">
       <form method="dialog" class="dialog-head">
-        <h2>짤 내보내기</h2>
-        <button aria-label="닫기" class="icon">
+        <h2 id="exportTitle">짤 내보내기</h2>
+        <button class="icon" aria-label="닫기">
           <i data-icon="close"></i>
         </button>
       </form>

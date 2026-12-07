@@ -36,10 +36,22 @@ async function run() {
         ctx.drawImage(original, 0, 0);
         if (px().some((v, i) => v !== before[i]))
           throw Error("원문 복원 실패 " + f.id);
-        for (const a of rows) a.text = "바꾼 문구";
-        const edited = await d.makeCanvas(f, rows);
-        if (edited.toDataURL() === empty.toDataURL())
-          throw Error("편집 실패 " + f.id);
+        const images = await d.loadFrame(f);
+        ctx.drawImage(images.base, 0, 0);
+        f.slots.forEach((slot, i) =>
+          ctx.drawImage(images.inks[i], ...slot.patch),
+        );
+        if (px().some((v, i) => v !== before[i]))
+          throw Error("문구 조각 복원 실패 " + f.id);
+        const blank = empty.toDataURL();
+        rows.forEach((a) => (a.text = ""));
+        for (const [i, row] of rows.entries()) {
+          row.text = "바꾼 문구";
+          d.paint(rendered, f, rows, images);
+          if (rendered.toDataURL() === blank)
+            throw Error("문구 편집 실패 " + f.id + "/" + i);
+          row.text = "";
+        }
       }
       return frames.length;
     });

@@ -10,4 +10,4 @@
 
 숫자로 된 이미지 폴더 이름은 원본 묶음의 개별 콘 제목(번호)입니다. 각 폴더의 original.png는 비교용 원본, blank.png는 빈 문구판, ink 파일은 원문 복원용 조각입니다. 내보내기 해상도는 확보한 이미지의 원래 해상도와 비율을 기준으로 합니다.
 
-[검은고딕 · Google Fonts](https://github.com/google/fonts/tree/main/ofl/blackhansans) · [GIF 인코더 gifenc](https://github.com/mattdesl/gifenc)
+[Pretendard 1.3.9](https://github.com/orioncactus/pretendard/releases/tag/v1.3.9) · [검은고딕 · Google Fonts](https://github.com/google/fonts/tree/main/ofl/blackhansans) · [GIF 인코더 gifenc](https://github.com/mattdesl/gifenc)

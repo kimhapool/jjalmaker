@@ -52,6 +52,11 @@ function restore() {
         )
         .map((a) => ({
           ...a,
+          align: ["left", "center", "right"].includes(a.align)
+            ? a.align
+            : "center",
+          tracking: clamp(Number(a.tracking) || 0, -8, 25),
+          leading: clamp(Number(a.leading) || 110, 80, 170),
           text: a.text.slice(0, 300),
           size: clamp(a.size, 35, 220),
           angle: clamp(a.angle, -90, 90),
@@ -66,6 +71,7 @@ function restore() {
 }
 let state = restore(),
   selected = 0,
+  compareOriginal = false,
   showGuide = false,
   frameAssets = null,
   loadSerial = 0,
@@ -97,9 +103,20 @@ function syncHistory() {
   $("undo").disabled = !past.length;
   $("redo").disabled = !future.length;
 }
-function checkpoint() {
-  const entry = JSON.stringify(state);
-  if (past.at(-1) !== entry) past.push(entry);
+function snapshot() {
+  const field = document.activeElement?.closest("#fields textarea");
+  return {
+    json: JSON.stringify(state),
+    selected,
+    selection: field
+      ? [field.selectionStart, field.selectionEnd, field.selectionDirection]
+      : null,
+  };
+}
+function checkpoint(entry = snapshot()) {
+  compareOriginal = false;
+  if (past.at(-1)?.json === entry.json) past.pop();
+  past.push(entry);
   if (past.length > 75) past.shift();
   future.length = 0;
   syncHistory();
@@ -107,11 +124,20 @@ function checkpoint() {
 function history(from, to) {
   if (!from.length) return;
   stopPreview();
-  to.push(JSON.stringify(state));
-  state = JSON.parse(from.pop());
-  selected = 0;
+  const wasTyping = document.activeElement.matches("#fields textarea");
+  to.push(snapshot());
+  const entry = from.pop();
+  state = JSON.parse(entry.json);
+  selected = entry.selected;
   persist();
   refresh();
+  if (wasTyping) {
+    const box = $("fields").querySelectorAll("textarea")[selected];
+    if (box) {
+      box.focus();
+      if (entry.selection) box.setSelectionRange(...entry.selection);
+    }
+  }
   syncHistory();
 }
 function gallery() {
@@ -137,23 +163,37 @@ function gallery() {
     img.loading = "lazy";
     b.append(img, make("span", "name", t.title));
     b.onclick = () => {
+      const keyboardFocus = b.matches(":focus-visible");
       stopPreview();
       state.project = t.id;
       selected = 0;
       persist();
       refresh();
+      if (keyboardFocus)
+        $("gallery")
+          .querySelector('[aria-pressed="true"]')
+          ?.focus({ preventScroll: true });
     };
     $("gallery").append(b);
   }
   if (!list.length)
     $("gallery").append(make("p", "empty", "검색 결과가 없습니다."));
 }
+function drawThumb(canvas, image) {
+  if (!canvas) return;
+  canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
+}
 function draw() {
   if (!frameAssets || frameAssets.id !== frame().id) return;
   paint($("art"), frame(), layers(), frameAssets);
+  drawThumb($("cuts").querySelector('[aria-pressed="true"] canvas'), $("art"));
+  if (compareOriginal)
+    $("art").getContext("2d").drawImage(frameAssets.original, 0, 0);
+  $("compareOrig").setAttribute("aria-pressed", compareOriginal);
+  $("compareEdit").setAttribute("aria-pressed", !compareOriginal);
   const guide = $("guide"),
     a = current();
-  guide.hidden = !a || !showGuide || previewTimer !== null;
+  guide.hidden = compareOriginal || !a || !showGuide || previewTimer !== null;
   if (!guide.hidden) {
     const b = bounds(frame(), a);
     Object.assign(guide.style, {
@@ -166,6 +206,15 @@ function draw() {
   }
   $("guideBtn").setAttribute("aria-pressed", showGuide);
 }
+$("compareOrig").onclick = () => {
+  stopPreview();
+  compareOriginal = true;
+  draw();
+};
+$("compareEdit").onclick = () => {
+  compareOriginal = false;
+  draw();
+};
 async function loadArt() {
   const f = frame(),
     seq = ++loadSerial;
@@ -195,6 +244,14 @@ function syncFormat() {
   $("angle").value = a.angle;
   $("angleValue").value = a.angle + "°";
   $("outline").checked = a.outline;
+  $("align").value = a.align ?? "center";
+  for (const [id, unit, fallback] of [
+    ["tracking", "%", 0],
+    ["leading", "%", 110],
+  ]) {
+    $(id).value = a[id] ?? fallback;
+    $(id + "Value").value = $(id).value + unit;
+  }
   for (const [i, e] of [...$("fields").children].entries())
     e.classList.toggle("selected", i === selected);
 }
@@ -213,14 +270,26 @@ function fields() {
     input.rows = 1;
     input.maxLength = 300;
     input.value = a.text;
-    input.placeholder = "문구 입력";
+    input.placeholder = frame().slots[a.source]?.text || "새 문구 입력";
     input.spellcheck = false;
     input.onfocus = () => {
       selected = i;
+      compareOriginal = false;
+      showGuide = true;
       syncFormat();
       draw();
     };
-    input.onbeforeinput = () => checkpoint();
+    let composing = false;
+    input.oncompositionstart = () => {
+      checkpoint();
+      composing = true;
+    };
+    input.oncompositionend = () => {
+      composing = false;
+    };
+    input.onbeforeinput = () => {
+      if (!composing) checkpoint();
+    };
     input.oninput = () => {
       a.text = input.value;
       persist();
@@ -234,12 +303,23 @@ function fields() {
 }
 function cutbar() {
   $("cuts").replaceChildren();
+  document.querySelector(".sequence").hidden = project().cuts.length === 1;
   project().cuts.forEach((id, i) => {
     const b = make("button", "cut");
     b.setAttribute("aria-pressed", i === cutIndex());
-    const img = make("img");
-    img.alt = "";
-    img.src = asset(id, "original");
+    const img = make("canvas");
+    const f = byId.get(id);
+    img.width = 50;
+    img.height = Math.round((50 * f.h) / f.w);
+    img.setAttribute("aria-hidden", "true");
+    loadFrame(f)
+      .then((images) => {
+        if (!img.isConnected) return;
+        const full = document.createElement("canvas");
+        paint(full, f, layers(f), images);
+        drawThumb(img, full);
+      })
+      .catch(() => notify("컷 미리보기를 불러오지 못했습니다."));
     b.append(
       img,
       make(
@@ -253,8 +333,11 @@ function cutbar() {
       ),
     );
     b.onclick = () => {
+      const keyboardFocus = b.matches(":focus-visible");
       stopPreview();
+      const focus = b.matches(":focus-visible");
       selectCut(i);
+      if (focus) $("cuts").children[i]?.focus();
     };
     $("cuts").append(b);
   });
@@ -262,6 +345,7 @@ function cutbar() {
   $("play").style.display = project().cuts.length === 1 ? "none" : "";
 }
 function selectCut(i) {
+  compareOriginal = false;
   state.active[state.project] = i;
   selected = 0;
   fields();
@@ -270,6 +354,7 @@ function selectCut(i) {
   if (previewTimer === null) persist();
 }
 function refresh() {
+  compareOriginal = false;
   gallery();
   $("projectTitle").textContent = project().title;
   cutbar();
@@ -346,11 +431,20 @@ $("remove").onclick = () => {
   draw();
   persist();
 };
-for (const id of ["font", "color", "size", "angle", "outline"]) {
+for (const id of [
+  "font",
+  "color",
+  "size",
+  "angle",
+  "outline",
+  "align",
+  "tracking",
+  "leading",
+]) {
   const e = $(id);
   let before = null;
   const begin = () => {
-    before = JSON.stringify(state);
+    before = snapshot();
   };
   e.onpointerdown = begin;
   e.onkeydown = begin;
@@ -358,16 +452,15 @@ for (const id of ["font", "color", "size", "angle", "outline"]) {
   e.oninput = () => {
     if (!current()) return;
     if (before) {
-      if (past.at(-1) !== before) past.push(before);
-      if (past.length > 75) past.shift();
-      future.length = 0;
+      checkpoint(before);
       before = null;
       syncHistory();
     }
+    compareOriginal = false;
     current()[id] =
       id === "outline"
         ? e.checked
-        : ["size", "angle"].includes(id)
+        : ["size", "angle", "tracking", "leading"].includes(id)
           ? Number(e.value)
           : e.value;
     syncFormat();
@@ -375,7 +468,7 @@ for (const id of ["font", "color", "size", "angle", "outline"]) {
     persist();
   };
   e.onchange = () => {
-    before = JSON.stringify(state);
+    before = snapshot();
   };
 }
 $("guideBtn").onclick = () => {
@@ -384,7 +477,7 @@ $("guideBtn").onclick = () => {
 };
 let drag = null;
 $("art").onpointerdown = (e) => {
-  if (previewTimer !== null) return;
+  if (previewTimer !== null || compareOriginal) return;
   const rect = $("art").getBoundingClientRect(),
     x = ((e.clientX - rect.left) * 100) / rect.width,
     y = ((e.clientY - rect.top) * 100) / rect.height;
@@ -439,7 +532,7 @@ $("art").onkeydown = (e) => {
     ArrowUp: [0, -1],
     ArrowDown: [0, 1],
   }[e.key];
-  if (!delta || !current() || previewTimer !== null) return;
+  if (compareOriginal || !delta || !current() || previewTimer !== null) return;
   e.preventDefault();
   checkpoint();
   const step = e.shiftKey ? 5 : 0.5;
@@ -568,6 +661,7 @@ document.addEventListener("keydown", (e) => {
     $("export").click();
   }
   if (k === "z" || k === "y") {
+    if (e.target === $("search") || e.isComposing) return;
     e.preventDefault();
     (k === "y" || e.shiftKey ? $("redo") : $("undo")).click();
   }

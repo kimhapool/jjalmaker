@@ -27,7 +27,7 @@ function createWindow() {
     backgroundColor: "#181a1d",
     icon: path.join(__dirname, "app/assets/icon.png"),
     titleBarStyle: "hidden",
-    titleBarOverlay: { color: "#17191a", symbolColor: "#e1e5df", height: 40 },
+    titleBarOverlay: { color: "#161719", symbolColor: "#e5e6e9", height: 46 },
     webPreferences: {
       preload: path.join(__dirname, "preload.cjs"),
       sandbox: true,
