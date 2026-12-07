@@ -1,0 +1,48 @@
+{
+  "name": "jjalmaker",
+  "version": "1.0.0",
+  "description": "고양이 밈 템플릿을 편집하는 Windows 짤 제작 도구",
+  "author": "Kixha",
+  "private": true,
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder --win msi --x64 --publish never",
+    "test": "node scripts/smoke.cjs"
+  },
+  "build": {
+    "appId": "io.github.kimhapool.jjalmaker",
+    "productName": "짤메이커",
+    "artifactName": "JjalMaker-${version}-win-x64.${ext}",
+    "files": [
+      "main.cjs",
+      "preload.cjs",
+      "app/**/*",
+      "package.json"
+    ],
+    "directories": {
+      "buildResources": "build"
+    },
+    "win": {
+      "icon": "build/icon.ico",
+      "executableName": "JjalMaker",
+      "signAndEditExecutable": true
+    },
+    "msi": {
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "짤메이커",
+      "upgradeCode": "2d083e6b-752a-4789-acc3-b8857e24fc03"
+    }
+  },
+  "devDependencies": {
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0",
+    "playwright-core": "^1.65.2"
+  },
+  "dependencies": {
+    "gifenc": "^1.0.3"
+  }
+}
